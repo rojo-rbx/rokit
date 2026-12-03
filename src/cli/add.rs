@@ -75,8 +75,7 @@ impl AddSubcommand {
             let global_flag = if self.global { "--global " } else { "" };
             bail!(
                 "Tool already exists and can't be added: {id}\n\
-                \n  - To update the tool, run `rokit update {global_flag}{id}`\
-                \n  - To remove the tool, run `rokit remove {global_flag}{id}`"
+                \n  - To update the tool, run `rokit update {global_flag}{id}`"
             );
         }
 
