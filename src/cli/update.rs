@@ -3,7 +3,12 @@ use clap::Parser;
 use console::style;
 use futures::{TryStreamExt, stream::FuturesUnordered};
 
-use rokit::{discovery::discover_all_manifests, manifests::RokitManifest, storage::Home};
+use rokit::{
+    discovery::{discover_all_manifests, project_manifest_override},
+    manifests::{ROKIT_MANIFEST_FILE_NAME, RokitManifest},
+    storage::Home,
+    system::current_dir,
+};
 
 use crate::util::{
     CliProgressTracker, ToolAliasOrIdOrSpec, ToolIdOrSpec, find_most_compatible_artifact,
@@ -28,12 +33,14 @@ impl UpdateSubcommand {
         // 1. Load tool source and the desired manifest
         let source = home.artifact_source().await?;
         let manifest_path = if self.global {
-            home.path().to_path_buf()
+            home.path().join(ROKIT_MANIFEST_FILE_NAME)
+        } else if let Some(path) = project_manifest_override(&current_dir().await) {
+            path
         } else {
             let non_global_manifests = discover_all_manifests(true, true).await;
             non_global_manifests
                 .first()
-                .map(|m| m.path.parent().unwrap().to_path_buf())
+                .map(|m| m.path.clone())
                 .context(
                     "No manifest was found for the current directory.\
                     \nRun `rokit init` in your project root to create one.",
@@ -41,9 +48,9 @@ impl UpdateSubcommand {
         };
 
         let mut manifest = if self.global {
-            RokitManifest::load_or_create(&manifest_path).await?
+            RokitManifest::load_or_create_file(&manifest_path).await?
         } else {
-            RokitManifest::load(&manifest_path).await?
+            RokitManifest::load_file(&manifest_path).await?
         };
 
         // 2. Try to convert aliases into ids using existing tools,
@@ -212,7 +219,7 @@ impl UpdateSubcommand {
             manifest.update_tool(alias, spec_new);
             pt.subtask_completed();
         }
-        manifest.save(&manifest_path).await?;
+        manifest.save_file(&manifest_path).await?;
 
         // 6. Finally, display a nice message to the user
         let bullet = style("•").dim();

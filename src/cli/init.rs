@@ -2,7 +2,12 @@ use anyhow::{Context, Result, bail};
 use clap::Parser;
 use console::style;
 
-use rokit::{manifests::RokitManifest, storage::Home, system::current_dir};
+use rokit::{
+    discovery::project_manifest_override,
+    manifests::{ROKIT_MANIFEST_FILE_NAME, RokitManifest},
+    storage::Home,
+    system::current_dir,
+};
 
 use crate::util::CliProgressTracker;
 
@@ -17,8 +22,10 @@ pub struct InitSubcommand {
 impl InitSubcommand {
     pub async fn run(self, _: &Home) -> Result<()> {
         let cwd = current_dir().await;
+        let manifest_path = project_manifest_override(&cwd)
+            .unwrap_or_else(|| cwd.join(ROKIT_MANIFEST_FILE_NAME));
 
-        if RokitManifest::load(&cwd).await.is_ok() && !self.force {
+        if RokitManifest::load_file(&manifest_path).await.is_ok() && !self.force {
             bail!(
                 "A Rokit project already exists in this directory.\n\
                 \nRun `{}` to add a new tool, or `{}` to update existing tools.\
@@ -29,7 +36,7 @@ impl InitSubcommand {
             )
         }
 
-        let manifest = RokitManifest::load_or_create(&cwd)
+        let manifest = RokitManifest::load_or_create_file(&manifest_path)
             .await
             .context("Failed to create new Rokit manifest")?;
 
@@ -42,7 +49,7 @@ impl InitSubcommand {
         let pt = CliProgressTracker::new_with_message("Initializing", 1);
 
         manifest
-            .save(cwd)
+            .save_file(&manifest_path)
             .await
             .context("Failed to save new Rokit manifest")?;
 

@@ -3,6 +3,7 @@ use clap::{ArgAction, CommandFactory, Parser};
 use tokio::time::Instant;
 use tracing::level_filters::LevelFilter;
 
+use rokit::discovery::validate_manifest_override;
 use rokit::storage::Home;
 use rokit::system::ProcessParent;
 
@@ -58,6 +59,12 @@ impl Cli {
             Cli::command().print_help()?;
             std::process::exit(0);
         };
+
+        if matches!(&command, Subcommand::Install(_) | Subcommand::List(_)) {
+            validate_manifest_override()
+                .await
+                .context("Failed to load ROKIT_MANIFEST_FILE")?;
+        }
 
         // Load Rokit data structures
         let start_home = Instant::now();

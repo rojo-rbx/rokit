@@ -77,6 +77,31 @@ Running `rokit command-name --help` will give you full details about a _specific
 
 </details>
 
+### Custom project manifest
+
+Set `ROKIT_MANIFEST_FILE` to use a specific Rokit TOML file instead of
+searching the current directory and its ancestors. The global manifest
+fallback is unchanged. Both Rokit commands and linked tool executables use
+the same setting.
+
+For example, in a project with an existing `.config` directory:
+
+```sh
+export ROKIT_MANIFEST_FILE=.config/tools.toml
+rokit init
+rokit add rojo-rbx/rojo
+rokit install
+rojo --version
+```
+
+In PowerShell, set the variable with
+`$env:ROKIT_MANIFEST_FILE = ".config/tools.toml"`.
+
+Relative paths are resolved from the current working directory; use an
+absolute path to run tools from other directories. Unset the variable (or set
+it to an empty string) to restore standard discovery. Global `add` and
+`update` commands still target the global manifest.
+
 ## Q & A
 
 <details> <summary> <b>Why use Rokit over Foreman or Aftman?</b> </summary>
