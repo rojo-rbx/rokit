@@ -1,10 +1,10 @@
 use std::{env::args, process::exit, str::FromStr};
 
-use anyhow::{Error, Result, bail};
+use anyhow::{Context, Error, Result, bail};
 use tracing::level_filters::LevelFilter;
 
 use rokit::{
-    discovery::{discover_non_rokit_tool, discover_tool_spec},
+    discovery::{discover_non_rokit_tool, discover_tool_spec, validate_manifest_override},
     storage::Home,
     system::{current_exe_name, run_interruptible},
     tool::ToolAlias,
@@ -40,6 +40,9 @@ impl Runner {
 
         let alias = ToolAlias::from_str(&self.exe_name)?;
 
+        validate_manifest_override()
+            .await
+            .context("Failed to load ROKIT_MANIFEST_FILE")?;
         let home = Home::load_from_env().await?;
         let spec = discover_tool_spec(&alias, false, false).await;
 

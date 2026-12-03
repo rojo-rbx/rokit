@@ -3,9 +3,10 @@ use clap::Parser;
 use console::style;
 
 use rokit::{
-    discovery::discover_all_manifests,
-    manifests::RokitManifest,
+    discovery::{discover_all_manifests, project_manifest_override},
+    manifests::{ROKIT_MANIFEST_FILE_NAME, RokitManifest},
     storage::Home,
+    system::current_dir,
     tool::{ToolAlias, ToolId},
 };
 
@@ -54,12 +55,14 @@ impl AddSubcommand {
         // 2. Load manifest and do a preflight check to
         // ensure we don't overwrite any existing tool(s)
         let manifest_path = if self.global {
-            home.path().to_path_buf()
+            home.path().join(ROKIT_MANIFEST_FILE_NAME)
+        } else if let Some(path) = project_manifest_override(&current_dir().await) {
+            path
         } else {
             let non_global_manifests = discover_all_manifests(true, true).await;
             non_global_manifests
                 .first()
-                .map(|m| m.path.parent().unwrap().to_path_buf())
+                .map(|m| m.path.clone())
                 .context(
                     "No manifest was found for the current directory.\
                     \nRun `rokit init` in your project root to create one.",
@@ -67,9 +70,9 @@ impl AddSubcommand {
         };
 
         let mut manifest = if self.global {
-            RokitManifest::load_or_create(&manifest_path).await?
+            RokitManifest::load_or_create_file(&manifest_path).await?
         } else {
-            RokitManifest::load(&manifest_path).await?
+            RokitManifest::load_file(&manifest_path).await?
         };
         if manifest.has_tool(&alias) && !self.force {
             let global_flag = if self.global { "--global " } else { "" };
@@ -99,7 +102,7 @@ impl AddSubcommand {
 
         // 4. Add the tool spec to the desired manifest file and save it
         manifest.add_tool(&alias, &spec);
-        manifest.save(manifest_path).await?;
+        manifest.save_file(manifest_path).await?;
 
         // 5. Download and install the tool
         if !tool_cache.is_installed(&spec) || self.force {

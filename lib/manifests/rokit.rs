@@ -47,12 +47,21 @@ impl RokitManifest {
         - If the manifest could not be loaded or created.
     */
     pub async fn load_or_create(dir: impl AsRef<Path>) -> RokitResult<Self> {
-        let path = dir.as_ref().join(MANIFEST_FILE_NAME);
-        match load_from_file(path).await {
+        Self::load_or_create_file(dir.as_ref().join(MANIFEST_FILE_NAME)).await
+    }
+
+    /// Loads a manifest at an explicit file path, creating it if missing.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the file cannot be loaded or created.
+    pub async fn load_or_create_file(path: impl AsRef<Path>) -> RokitResult<Self> {
+        let path = path.as_ref();
+        match Self::load_file(path).await {
             Ok(manifest) => Ok(manifest),
             Err(RokitError::FileNotFound(_)) => {
                 let new = Self::default();
-                new.save(dir).await?;
+                new.save_file(path).await?;
                 Ok(new)
             }
             Err(e) => Err(e),
@@ -70,7 +79,16 @@ impl RokitManifest {
     */
     #[tracing::instrument(skip(dir), level = "trace")]
     pub async fn load(dir: impl AsRef<Path>) -> RokitResult<Self> {
-        let path = dir.as_ref().join(MANIFEST_FILE_NAME);
+        Self::load_file(dir.as_ref().join(MANIFEST_FILE_NAME)).await
+    }
+
+    /// Loads a manifest from an explicit file path.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the file cannot be read or parsed.
+    pub async fn load_file(path: impl AsRef<Path>) -> RokitResult<Self> {
+        let path = path.as_ref();
         tracing::trace!(?path, "Loading manifest");
         load_from_file(path).await
     }
@@ -86,7 +104,16 @@ impl RokitManifest {
     */
     #[tracing::instrument(skip(self, dir), level = "trace")]
     pub async fn save(&self, dir: impl AsRef<Path>) -> RokitResult<()> {
-        let path = dir.as_ref().join(MANIFEST_FILE_NAME);
+        self.save_file(dir.as_ref().join(MANIFEST_FILE_NAME)).await
+    }
+
+    /// Saves a manifest to an explicit file path.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the file cannot be written.
+    pub async fn save_file(&self, path: impl AsRef<Path>) -> RokitResult<()> {
+        let path = path.as_ref();
         tracing::trace!(?path, "Saving manifest");
         save_to_file(path, self.clone()).await
     }
@@ -258,5 +285,24 @@ impl Default for RokitManifest {
             .parse::<DocumentMut>()
             .expect("default manifest template should be valid");
         Self { document }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn explicit_manifest_path_round_trip() {
+        let dir = tempfile::tempdir().unwrap();
+        let custom = dir.path().join("tools.toml");
+        let mut manifest = RokitManifest::load_or_create_file(&custom).await.unwrap();
+        let alias: ToolAlias = "rojo".parse().unwrap();
+        let spec: ToolSpec = "rojo-rbx/rojo@7.4.4".parse().unwrap();
+        assert!(manifest.add_tool(&alias, &spec));
+        manifest.save_file(&custom).await.unwrap();
+        let loaded = RokitManifest::load_file(&custom).await.unwrap();
+        assert_eq!(loaded.get_tool(&alias).unwrap().to_string(), spec.to_string());
+        assert!(!dir.path().join(MANIFEST_FILE_NAME).exists());
     }
 }
