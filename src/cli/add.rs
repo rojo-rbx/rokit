@@ -73,11 +73,19 @@ impl AddSubcommand {
         };
         if manifest.has_tool(&alias) && !self.force {
             let global_flag = if self.global { "--global " } else { "" };
-            bail!(
-                "Tool already exists and can't be added: {id}\n\
-                \n  - To update the tool, run `rokit update {global_flag}{id}`\
-                \n  - To remove the tool, run `rokit remove {global_flag}{id}`"
-            );
+            let name = alias.name();
+            let hint = if name
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b))
+            {
+                format!("run `rokit update {global_flag}-- {name}`")
+            } else {
+                format!(
+                    "replace ALIAS in `rokit update {global_flag}-- ALIAS` \
+                    with the alias quoted for your shell"
+                )
+            };
+            bail!("Alias {name:?} is already in use. To update that entry, {hint}.");
         }
 
         // 3. If we only got an id without a specified version, we
