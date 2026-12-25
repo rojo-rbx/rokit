@@ -97,6 +97,9 @@ tracing-subscriber = { optional = true, version = "0.3", features = [
     "env-filter",
 ] }
 
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1.1", features = ["process"] }
+
 [target.'cfg(windows)'.dependencies]
 command-group = { version = "5.0", features = ["with-tokio"] }
 winapi = { version = "0.3", features = ["processthreadsapi", "wincon"] }
