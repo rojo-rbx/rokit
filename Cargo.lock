@@ -2251,6 +2251,7 @@ dependencies = [
  "reqwest-middleware",
  "reqwest-retry",
  "reqwest-tracing",
+ "rustix 1.1.2",
  "semver",
  "serde",
  "serde_json",
