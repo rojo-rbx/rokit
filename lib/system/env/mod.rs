@@ -1,7 +1,4 @@
-use std::{
-    env::{split_paths, var_os},
-    path::MAIN_SEPARATOR_STR,
-};
+use std::env::{split_paths, var_os};
 
 use crate::{result::RokitResult, storage::Home};
 
@@ -40,7 +37,7 @@ pub async fn add_to_path(home: &Home) -> RokitResult<bool> {
     Returns `true` if the directory is in the PATH, `false` otherwise.
 */
 #[must_use]
-pub fn exists_in_path(_home: &Home) -> bool {
-    let pattern = format!(".rokit{MAIN_SEPARATOR_STR}bin");
-    var_os("PATH").is_some_and(|path| split_paths(&path).any(|item| item.ends_with(&pattern)))
+pub fn exists_in_path(home: &Home) -> bool {
+    let bin_dir = home.path().join("bin");
+    var_os("PATH").is_some_and(|path| split_paths(&path).any(|item| item == bin_dir))
 }
